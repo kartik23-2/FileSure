@@ -1,0 +1,65 @@
+@import "tailwindcss";
+
+@theme {
+  --font-sans: "Plus Jakarta Sans", -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+  --font-mono: "IBM Plex Mono", ui-monospace, SFMono-Regular, Menlo, monospace;
+
+  --color-fs-canvas: #f7f8fa;
+  --color-fs-surface: #ffffff;
+  --color-fs-border: #e2e8f0;
+  --color-fs-ink: #0f172a;
+  --color-fs-muted: #475569;
+  --color-fs-navy: #0f2d4a;
+  --color-fs-teal: #0d9488;
+  --color-fs-rose: #be123c;
+  --color-fs-amber: #b45309;
+}
+
+html {
+  scroll-behavior: smooth;
+  overflow-x: clip;
+  font-family: var(--font-sans);
+}
+
+body {
+  margin: 0;
+  overflow-x: clip;
+  background-color: var(--color-fs-canvas);
+  color: var(--color-fs-ink);
+}
+
+.tabular {
+  font-variant-numeric: tabular-nums;
+}
+
+.wrap-anywhere {
+  overflow-wrap: anywhere;
+  word-break: break-word;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+button:focus-visible,
+a:focus-visible,
+input:focus-visible,
+textarea:focus-visible,
+select:focus-visible {
+  outline: 2px solid #0d9488;
+  outline-offset: 2px;
+}
+
+/* Recharts tooltip wrapper reset */
+.recharts-tooltip-wrapper {
+  z-index: 30;
+}
