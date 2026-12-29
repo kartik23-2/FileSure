@@ -1,12 +1,11 @@
 import { FileJson2 } from 'lucide-react';
 
 interface HeaderProps {
-  companyName: string | null;
   hasCustomInput: boolean;
   onOpenInput: () => void;
 }
 
-export function Header({ companyName, hasCustomInput, onOpenInput }: HeaderProps) {
+export function Header({ hasCustomInput, onOpenInput }: HeaderProps) {
   return (
     <header className="sticky top-0 z-40 border-b border-slate-200/90 bg-white/95 backdrop-blur-sm">
       <div className="mx-auto flex h-14 max-w-6xl items-center justify-between gap-3 px-4 sm:h-16 sm:px-6 lg:px-8">
@@ -40,7 +39,7 @@ export function Header({ companyName, hasCustomInput, onOpenInput }: HeaderProps
             </span>
             <span className="hidden h-3.5 w-px bg-slate-200 sm:inline-block" aria-hidden="true" />
             <span className="hidden truncate text-xs font-medium text-slate-500 sm:inline">
-              {companyName && companyName.length < 44 ? 'Company Story' : 'Company Story'}
+              Company Story
             </span>
           </span>
         </a>

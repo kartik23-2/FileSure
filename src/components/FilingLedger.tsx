@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { ChevronLeft, ChevronRight, Code2, Search, X } from 'lucide-react';
 import {
   formatExactInr,
@@ -13,6 +13,7 @@ interface FilingLedgerProps {
   displayUnit: DisplayUnit;
   searchQuery: string;
   onChangeSearch: (q: string) => void;
+  jumpNonce: number;
 }
 
 const PAGE_SIZE = 25;
@@ -58,10 +59,18 @@ export function FilingLedger({
   displayUnit,
   searchQuery,
   onChangeSearch,
+  jumpNonce,
 }: FilingLedgerProps) {
   const [statusFilter, setStatusFilter] = useState<'all' | FilingStatus | 'flagged'>('all');
   const [page, setPage] = useState(1);
   const [openRawUid, setOpenRawUid] = useState<string | null>(null);
+
+  useEffect(() => {
+    if (jumpNonce > 0) {
+      setStatusFilter('all');
+      setPage(1);
+    }
+  }, [jumpNonce]);
 
   const filtered = useMemo(() => {
     const q = searchQuery.trim().toLowerCase();

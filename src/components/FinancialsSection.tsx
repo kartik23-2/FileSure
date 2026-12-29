@@ -334,9 +334,11 @@ export function FinancialsSection({
                     tick={{ fill: '#475569', fontSize: 11 }}
                     axisLine={false}
                     tickLine={false}
-                    width={54}
+                    width={displayUnit === 'crores' ? 50 : 62}
                     tickFormatter={(v: number) =>
-                      displayUnit === 'crores' ? `₹${v}` : v >= 1000 ? `${(v / 100).toFixed(0)}Cr` : `${v}L`
+                      displayUnit === 'crores'
+                        ? `₹${v}Cr`
+                        : `₹${new Intl.NumberFormat('en-IN', { maximumFractionDigits: 0 }).format(v)}L`
                     }
                   />
                   <ReferenceLine y={0} stroke="#94A3B8" strokeWidth={1.2} />

@@ -22,6 +22,7 @@ export function App() {
   const [displayUnit, setDisplayUnit] = useState<DisplayUnit>('lakhs');
   const [assumeUnitCorrection, setAssumeUnitCorrection] = useState(false);
   const [ledgerSearch, setLedgerSearch] = useState('');
+  const [ledgerJumpNonce, setLedgerJumpNonce] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
 
   useEffect(() => {
@@ -75,6 +76,7 @@ export function App() {
 
   const handleJumpToFiling = (id: string) => {
     setLedgerSearch(id);
+    setLedgerJumpNonce((n) => n + 1);
     const el = document.getElementById('ledger');
     if (el) {
       el.scrollIntoView({ behavior: 'smooth', block: 'start' });
@@ -84,7 +86,6 @@ export function App() {
   return (
     <div className="min-h-screen bg-[#F7F8FA] text-[#0F172A]">
       <Header
-        companyName={result?.ok ? result.story.company : null}
         hasCustomInput={hasCustomInput}
         onOpenInput={() => setDrawerOpen(true)}
       />
@@ -148,6 +149,7 @@ export function App() {
               displayUnit={displayUnit}
               searchQuery={ledgerSearch}
               onChangeSearch={setLedgerSearch}
+              jumpNonce={ledgerJumpNonce}
             />
           </>
         ) : null}
