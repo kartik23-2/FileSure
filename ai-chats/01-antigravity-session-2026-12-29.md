@@ -130,19 +130,6 @@ Implemented, tested, committed (granular Conventional Commits up to `0487310`), 
 3. **Edge-case presets & tests:** [samplePresets.ts](file:///c:/Users/karti/OneDrive/Desktop/intern/FileSure/src/data/samplePresets.ts) (`Empty input`, `Empty filings list`, `Malformed JSON`, `Wrong schema`, `Very long: 1,200 filings`) and [pipeline.test.ts](file:///c:/Users/karti/OneDrive/Desktop/intern/FileSure/src/lib/__tests__/pipeline.test.ts).
 4. **CI/CD:** [.github/workflows/deploy.yml](file:///c:/Users/karti/OneDrive/Desktop/intern/FileSure/.github/workflows/deploy.yml) — passed build + deploy run `52567824920`.
 
-### Commits Pushed to `main`
-- `2e1892f` `chore(scaffold): add Vite React TypeScript setup, plan, and filings dataset`
-- `0a84ca8` `feat(pipeline): add domain types, strict date/unit parsers, and en-IN formatters`
-- `ddeeed6` `feat(pipeline): implement anomaly detection, deduplication, and story builder`
-- `815735f` `test(pipeline): add edge-case presets and Vitest suite covering all anomalies`
-- `cdacb28` `feat(ui): add design tokens, app shell, and state orchestration`
-- `314e477` `feat(ui): add header, executive story KPIs, and company snapshot cards`
-- `f222fe3` `feat(ui): add interactive financial charts and year-by-year timeline`
-- `830cfc4` `feat(ui): add data audit report, paginated ledger, input drawer, and error states`
-- `0462eda` `fix(ui): keep Y-axis units consistent, reset ledger filter on jump, drop dead prop`
-- `1f324f8` `ci(pages): add GitHub Actions workflow for GitHub Pages deployment`
-- `0487310` `docs: document architecture, data findings, and local usage`
-
 ### Verification Status
 - `npx tsc --noEmit`, `npm test` (**12/12 passing**), `npm run build`, and GitHub Actions build + deploy all passed.
 - Local and live HTTP checks returned `200` for both `/` (`990` bytes) and `/filings.json` (`3,164` bytes).
