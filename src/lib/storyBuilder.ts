@@ -15,10 +15,19 @@ import type {
   TimelineYearGroup,
 } from './types';
 
-function computeYoySeries(points: FinancialYearPoint[], useSuspectAlt: boolean): FinancialYearPoint[] {
+function computeYoySeries(
+  points: FinancialYearPoint[],
+  useSuspectAlt: boolean,
+  targetFy?: string | null,
+): FinancialYearPoint[] {
   const result = points.map((pt) => {
-    const rev = useSuspectAlt && pt.hasSuspectUnit && pt.altRevenueLakhs !== null ? pt.altRevenueLakhs : pt.revenueLakhs;
-    const prof = useSuspectAlt && pt.hasSuspectUnit && pt.altProfitLakhs !== null ? pt.altProfitLakhs : pt.profitLakhs;
+    const shouldAdjust =
+      useSuspectAlt &&
+      pt.hasSuspectUnit &&
+      pt.altRevenueLakhs !== null &&
+      (targetFy === undefined || targetFy === null || pt.fy === targetFy);
+    const rev = shouldAdjust ? pt.altRevenueLakhs : pt.revenueLakhs;
+    const prof = shouldAdjust && pt.altProfitLakhs !== null ? pt.altProfitLakhs : pt.profitLakhs;
     const marginPct = rev !== null && rev !== 0 && prof !== null ? (prof / rev) * 100 : null;
     return {
       ...pt,
@@ -56,8 +65,9 @@ export function buildAdjustedFinancialView(
   story: CompanyStory,
   displayUnit: DisplayUnit,
   assumeUnitCorrection: boolean,
+  targetFy?: string | null,
 ): AdjustedFinancialView {
-  const points = computeYoySeries(story.financialPoints, assumeUnitCorrection);
+  const points = computeYoySeries(story.financialPoints, assumeUnitCorrection, targetFy);
   const accountsPts = points.filter((p) => p.hasAccounts && p.revenueLakhs !== null);
   const earliest = accountsPts[0] ?? null;
   const latest = accountsPts[accountsPts.length - 1] ?? null;
@@ -111,9 +121,15 @@ export function buildAdjustedFinancialView(
   }
   const suspectPts = points.filter((p) => p.hasSuspectUnit && p.suggestedUnit && p.rawUnit);
   if (suspectPts.length > 0) {
-    const first = suspectPts[0]!;
+    const activeTarget =
+      assumeUnitCorrection && targetFy
+        ? suspectPts.find((p) => p.fy === targetFy) ?? null
+        : assumeUnitCorrection
+          ? suspectPts[0]!
+          : null;
+    const first = activeTarget ?? suspectPts[0]!;
     cautions.push(
-      assumeUnitCorrection
+      activeTarget
         ? `FY ${first.fy} is currently displayed using the unverified "${unitWord(first.suggestedUnit!)}" reading`
         : `FY ${first.fy} has a suspected unit mislabel ("${unitWord(first.rawUnit!)}" vs likely "${unitWord(first.suggestedUnit!)}")`,
     );
@@ -141,12 +157,15 @@ export function buildAdjustedFinancialView(
       ? points.find((p) => p.fy === latest.yoyBaseFy) ?? null
       : null;
 
+  const isCorrectedFy = (fy: string) =>
+    assumeUnitCorrection && (targetFy === undefined || targetFy === null || fy === targetFy);
+
   const latestYoY =
-    prevBeforeLatest?.hasSuspectUnit && !assumeUnitCorrection
+    prevBeforeLatest?.hasSuspectUnit && !isCorrectedFy(prevBeforeLatest.fy)
       ? `Distorted by FY ${prevBeforeLatest.fy} unit flag`
       : latest?.yoyRevenuePct !== null && latest?.yoyRevenuePct !== undefined
         ? `${formatPct(latest.yoyRevenuePct, { signed: true })} vs FY ${latest.yoyBaseFy}${latest.yoyGapYears > 1 ? ` (${latest.yoyGapYears}-yr)` : ''}`
-        : latest?.hasSuspectUnit && !assumeUnitCorrection
+        : latest?.hasSuspectUnit && !isCorrectedFy(latest.fy)
           ? 'Flagged — suspected unit error'
           : latest
             ? `Filed ${formatHumanDate(latest.filedIso)}`

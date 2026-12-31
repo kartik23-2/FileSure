@@ -47,19 +47,18 @@ export function detectSuspectUnitPoints(points: FinancialYearPoint[]): void {
 
     const prevRev = prev?.revenueLakhs ?? null;
     const nextRev = next?.revenueLakhs ?? null;
+    const hasBothNeighbours = prevRev !== null && nextRev !== null;
 
     // Case 1: Reported as "lakhs" when it looks like "crores" (100x too low)
     if (curr.rawUnit === 'lakhs') {
       const scaledRev = curr.revenueLakhs * 100;
       const matchesPrev = prevRev !== null && curr.revenueLakhs < prevRev * 0.15 && isCloseRatio(scaledRev, prevRev, 0.4, 3.0);
       const matchesNext = nextRev !== null && curr.revenueLakhs < nextRev * 0.15 && isCloseRatio(scaledRev, nextRev, 0.4, 3.0);
-      const matchesBetween =
-        prevRev !== null &&
-        nextRev !== null &&
-        scaledRev >= Math.min(prevRev, nextRev) * 0.7 &&
-        scaledRev <= Math.max(prevRev, nextRev) * 1.4;
+      const isOutlier = hasBothNeighbours
+        ? matchesPrev && matchesNext
+        : prevRev !== null && nextRev === null && matchesPrev;
 
-      if ((matchesPrev && matchesNext) || matchesBetween || (matchesPrev && nextRev === null)) {
+      if (isOutlier) {
         curr.hasSuspectUnit = true;
         curr.suggestedUnit = 'crores';
         curr.altRevenueLakhs = toLakhs(curr.rawRevenue ?? curr.revenueLakhs, 'crores');
@@ -73,13 +72,11 @@ export function detectSuspectUnitPoints(points: FinancialYearPoint[]): void {
       const scaledRev = curr.revenueLakhs / 100;
       const matchesPrev = prevRev !== null && curr.revenueLakhs > prevRev * 25 && isCloseRatio(scaledRev, prevRev, 0.4, 3.0);
       const matchesNext = nextRev !== null && curr.revenueLakhs > nextRev * 25 && isCloseRatio(scaledRev, nextRev, 0.4, 3.0);
-      const matchesBetween =
-        prevRev !== null &&
-        nextRev !== null &&
-        scaledRev >= Math.min(prevRev, nextRev) * 0.7 &&
-        scaledRev <= Math.max(prevRev, nextRev) * 1.4;
+      const isOutlier = hasBothNeighbours
+        ? matchesPrev && matchesNext
+        : prevRev !== null && nextRev === null && matchesPrev;
 
-      if ((matchesPrev && matchesNext) || matchesBetween || (matchesPrev && nextRev === null)) {
+      if (isOutlier) {
         curr.hasSuspectUnit = true;
         curr.suggestedUnit = 'lakhs';
         curr.altRevenueLakhs = toLakhs(curr.rawRevenue ?? curr.revenueLakhs, 'lakhs');
