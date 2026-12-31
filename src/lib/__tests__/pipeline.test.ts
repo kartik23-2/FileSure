@@ -110,23 +110,106 @@ describe('analyzeFilings on real Tarangini filings.json', () => {
     expect(fy21?.superseded[0]?.profitDeltaLakhs).toBeCloseTo(-1.7, 5);
   });
 
-  it('flags S1239 unit anomaly without mutating raw reported figures', () => {
-    expect(result.ok).toBe(true);
-    if (!result.ok) return;
-    const fy23 = result.story.financialPoints.find((p) => p.fy === '2023-24');
+  it('flags only S1239 (FY 2023-24) as a unit anomaly without altering other years or source JSON', () => {
+    const rawBefore = fs.readFileSync(realFilingsPath, 'utf8');
+    const fresh = analyzeFilings(rawBefore);
+    expect(fresh.ok).toBe(true);
+    if (!fresh.ok) return;
+
+    // 1. Only the intended filing (FY 2023-24 / S1239) is flagged.
+    const unitAnomalies = fresh.story.anomalies.filter((a) => a.category === 'unit_anomaly');
+    expect(unitAnomalies).toHaveLength(1);
+    expect(unitAnomalies[0]?.financialYear).toBe('2023-24');
+    expect(unitAnomalies[0]?.affectedIds).toEqual(['S1239']);
+
+    const suspectPoints = fresh.story.financialPoints.filter((p) => p.hasSuspectUnit);
+    expect(suspectPoints.map((p) => p.fy)).toEqual(['2023-24']);
+
+    const fy22 = fresh.story.financialPoints.find((p) => p.fy === '2022-23');
+    const fy23 = fresh.story.financialPoints.find((p) => p.fy === '2023-24');
+    expect(fy22?.hasSuspectUnit).toBe(false);
+    expect(fy22?.altRevenueLakhs).toBeNull();
     expect(fy23?.hasSuspectUnit).toBe(true);
     expect(fy23?.suggestedUnit).toBe('crores');
     expect(fy23?.revenueLakhs).toBeCloseTo(8.91, 5);
     expect(fy23?.altRevenueLakhs).toBeCloseTo(891.0, 5);
     expect(fy23?.altProfitLakhs).toBeCloseTo(77.0, 5);
 
-    const rawView = buildAdjustedFinancialView(result.story, 'lakhs', false);
-    const adjView = buildAdjustedFinancialView(result.story, 'lakhs', true);
-    const rawFy24 = rawView.points.find((p) => p.fy === '2024-25');
-    const adjFy24 = adjView.points.find((p) => p.fy === '2024-25');
+    // 2. Exact as-reported vs comparison values; all other years stay unchanged.
+    const targetFys = ['2021-22', '2022-23', '2023-24', '2024-25'];
+    const rawView = buildAdjustedFinancialView(fresh.story, 'lakhs', false, null);
+    const adjView = buildAdjustedFinancialView(fresh.story, 'lakhs', true, '2023-24');
+
+    const revFor = (view: typeof rawView, fys: string[]) =>
+      fys.map((fy) => view.points.find((p) => p.fy === fy)?.revenueLakhs ?? null);
+
+    expect(revFor(rawView, targetFys)).toEqual([412.9, 638, 8.91, 1124.6]);
+    expect(revFor(adjView, targetFys)).toEqual([412.9, 638, 891, 1124.6]);
+
+    // Earlier FYs remain identical in comparison mode.
+    for (const fy of ['2016-17', '2017-18', '2018-19', '2019-20', '2021-22', '2022-23', '2024-25']) {
+      const before = rawView.points.find((p) => p.fy === fy);
+      const after = adjView.points.find((p) => p.fy === fy);
+      expect(after?.revenueLakhs).toEqual(before?.revenueLakhs);
+      expect(after?.profitLakhs).toEqual(before?.profitLakhs);
+    }
+
     expect(rawView.kpis[0]?.sublabel).toContain('FY 2023-24');
-    expect(rawFy24?.yoyRevenuePct).toBeGreaterThan(10000);
-    expect(adjFy24?.yoyRevenuePct).toBeCloseTo(26.2177, 2);
+    expect(rawView.points.find((p) => p.fy === '2024-25')?.yoyRevenuePct).toBeGreaterThan(10000);
+    expect(adjView.points.find((p) => p.fy === '2023-24')?.yoyRevenuePct).toBeCloseTo(39.6552, 2);
+    expect(adjView.points.find((p) => p.fy === '2024-25')?.yoyRevenuePct).toBeCloseTo(26.2177, 2);
+
+    // 3. Original JSON string and preserved raw filing payloads stay unchanged.
+    const rawAfter = fs.readFileSync(realFilingsPath, 'utf8');
+    expect(rawAfter).toBe(rawBefore);
+    const s1204 = fresh.story.ledger.find((r) => r.id === 'S1204');
+    const s1239 = fresh.story.ledger.find((r) => r.id === 'S1239');
+    expect(s1204?.raw).toMatchObject({ unit: 'crores', revenue: 6.38, profit: 0.54 });
+    expect(s1239?.raw).toMatchObject({ unit: 'lakhs', revenue: 8.91, profit: 0.77 });
+    expect(fresh.story.financialPoints.find((p) => p.fy === '2023-24')?.revenueLakhs).toBeCloseTo(8.91, 5);
+
+    // 4. Switching the toggle back off restores every original value.
+    const restoredView = buildAdjustedFinancialView(fresh.story, 'lakhs', false, null);
+    expect(revFor(restoredView, targetFys)).toEqual([412.9, 638, 8.91, 1124.6]);
+    expect(restoredView.points.find((p) => p.fy === '2023-24')?.profitLakhs).toBeCloseTo(0.77, 5);
+    expect(restoredView.points.find((p) => p.fy === '2022-23')?.yoyRevenuePct).toEqual(
+      rawView.points.find((p) => p.fy === '2022-23')?.yoyRevenuePct,
+    );
+    expect(restoredView.points.find((p) => p.fy === '2024-25')?.yoyRevenuePct).toEqual(
+      rawView.points.find((p) => p.fy === '2024-25')?.yoyRevenuePct,
+    );
+  });
+
+  it('requires both neighbours generically for crores-to-lakhs detection and isolates targetFy', () => {
+    // A valid crores year right before a corrupted lakhs year must NOT be flagged,
+    // while a genuine 100x crores outlier between two consistent neighbours MUST be flagged.
+    const payload = JSON.stringify({
+      company: 'Generic Detector Check Co',
+      filings: [
+        { id: 'G1', form: 'Accounts', filed: '2020-10-20', financial_year: '2019-20', unit: 'lakhs', revenue: 400, profit: 40 },
+        { id: 'G2', form: 'Accounts', filed: '2021-10-20', financial_year: '2020-21', unit: 'crores', revenue: 500, profit: 50 },
+        { id: 'G3', form: 'Accounts', filed: '2022-10-20', financial_year: '2021-22', unit: 'lakhs', revenue: 600, profit: 60 },
+        { id: 'G4', form: 'Accounts', filed: '2023-10-20', financial_year: '2022-23', unit: 'crores', revenue: 7.5, profit: 0.7 },
+        { id: 'G5', form: 'Accounts', filed: '2024-10-20', financial_year: '2023-24', unit: 'lakhs', revenue: 9.2, profit: 0.9 },
+        { id: 'G6', form: 'Accounts', filed: '2025-10-20', financial_year: '2024-25', unit: 'lakhs', revenue: 1100, profit: 110 },
+      ],
+    });
+    const res = analyzeFilings(payload);
+    expect(res.ok).toBe(true);
+    if (!res.ok) return;
+
+    const flagged = res.story.financialPoints.filter((p) => p.hasSuspectUnit);
+    expect(flagged.map((p) => ({ fy: p.fy, suggested: p.suggestedUnit }))).toEqual([
+      { fy: '2020-21', suggested: 'lakhs' },
+      { fy: '2023-24', suggested: 'crores' },
+    ]);
+    expect(res.story.financialPoints.find((p) => p.fy === '2022-23')?.hasSuspectUnit).toBe(false);
+
+    // Toggling only 2023-24 leaves 2020-21 at its reported value.
+    const onlyOne = buildAdjustedFinancialView(res.story, 'lakhs', true, '2023-24');
+    expect(onlyOne.points.find((p) => p.fy === '2020-21')?.revenueLakhs).toBe(50000);
+    expect(onlyOne.points.find((p) => p.fy === '2022-23')?.revenueLakhs).toBe(750);
+    expect(onlyOne.points.find((p) => p.fy === '2023-24')?.revenueLakhs).toBeCloseTo(920, 5);
   });
 
   it('flags S1190 loan repayment conflict (204 days before S1102)', () => {
