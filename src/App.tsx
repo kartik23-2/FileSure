@@ -20,7 +20,7 @@ export function App() {
   const [hasCustomInput, setHasCustomInput] = useState(false);
 
   const [displayUnit, setDisplayUnit] = useState<DisplayUnit>('lakhs');
-  const [assumeUnitCorrection, setAssumeUnitCorrection] = useState(false);
+  const [correctedFy, setCorrectedFy] = useState<string | null>(null);
   const [ledgerSearch, setLedgerSearch] = useState('');
   const [ledgerJumpNonce, setLedgerJumpNonce] = useState(0);
   const [drawerOpen, setDrawerOpen] = useState(false);
@@ -56,13 +56,18 @@ export function App() {
 
   const adjustedView = useMemo(() => {
     if (!result || !result.ok) return null;
-    return buildAdjustedFinancialView(result.story, displayUnit, assumeUnitCorrection);
-  }, [result, displayUnit, assumeUnitCorrection]);
+    return buildAdjustedFinancialView(
+      result.story,
+      displayUnit,
+      correctedFy !== null,
+      correctedFy,
+    );
+  }, [result, displayUnit, correctedFy]);
 
   const handleApplyInput = (text: string, isCustom: boolean) => {
     setRawInput(text);
     setHasCustomInput(isCustom);
-    setAssumeUnitCorrection(false);
+    setCorrectedFy(null);
     setLedgerSearch('');
   };
 
@@ -70,7 +75,7 @@ export function App() {
     setLoadError(null);
     setRawInput(defaultRaw);
     setHasCustomInput(false);
-    setAssumeUnitCorrection(false);
+    setCorrectedFy(null);
     setLedgerSearch('');
   };
 
@@ -126,8 +131,8 @@ export function App() {
               view={adjustedView}
               displayUnit={displayUnit}
               onChangeUnit={setDisplayUnit}
-              assumeUnitCorrection={assumeUnitCorrection}
-              onToggleUnitCorrection={setAssumeUnitCorrection}
+              correctedFy={correctedFy}
+              onToggleCorrectedFy={setCorrectedFy}
             />
 
             <CompanySnapshot story={result.story} displayUnit={displayUnit} />
@@ -135,7 +140,7 @@ export function App() {
             <TimelineSection
               story={result.story}
               displayUnit={displayUnit}
-              assumeUnitCorrection={assumeUnitCorrection}
+              correctedFy={correctedFy}
               onJumpToFiling={handleJumpToFiling}
             />
 

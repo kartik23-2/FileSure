@@ -20,7 +20,7 @@ type TimelineFilter = 'all' | 'financials' | 'governance' | 'loans' | 'issues';
 interface TimelineSectionProps {
   story: CompanyStory;
   displayUnit: DisplayUnit;
-  assumeUnitCorrection: boolean;
+  correctedFy: string | null;
   onJumpToFiling: (id: string) => void;
 }
 
@@ -82,7 +82,7 @@ function matchesFilter(group: TimelineYearGroup, filter: TimelineFilter): boolea
 export function TimelineSection({
   story,
   displayUnit,
-  assumeUnitCorrection,
+  correctedFy,
   onJumpToFiling,
 }: TimelineSectionProps) {
   const [filter, setFilter] = useState<TimelineFilter>('all');
@@ -185,12 +185,13 @@ export function TimelineSection({
                   : 'border-[#0F2D4A] bg-[#0F2D4A]';
 
             const pt = group.accountsPoint;
+            const isPtAdjusted = Boolean(pt && pt.hasSuspectUnit && correctedFy === pt.fy);
             const displayRev =
-              pt && assumeUnitCorrection && pt.hasSuspectUnit && pt.altRevenueLakhs !== null
+              isPtAdjusted && pt && pt.altRevenueLakhs !== null
                 ? pt.altRevenueLakhs
                 : pt?.revenueLakhs ?? null;
             const displayProf =
-              pt && assumeUnitCorrection && pt.hasSuspectUnit && pt.altProfitLakhs !== null
+              isPtAdjusted && pt && pt.altProfitLakhs !== null
                 ? pt.altProfitLakhs
                 : pt?.profitLakhs ?? null;
 
@@ -223,7 +224,9 @@ export function TimelineSection({
                         ) : null}
                         {pt?.hasSuspectUnit ? (
                           <span className="rounded-full bg-amber-100 px-2 py-0.5 text-[11px] font-semibold text-amber-900">
-                            {assumeUnitCorrection ? 'Shown as crores (unverified)' : 'Suspected unit error'}
+                            {isPtAdjusted && pt.suggestedUnit
+                              ? `Shown as ${pt.suggestedUnit} (unverified)`
+                              : 'Suspected unit error'}
                           </span>
                         ) : null}
                         {pt?.isRevised ? (

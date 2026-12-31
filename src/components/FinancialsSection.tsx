@@ -31,8 +31,8 @@ interface FinancialsSectionProps {
   view: AdjustedFinancialView;
   displayUnit: DisplayUnit;
   onChangeUnit: (unit: DisplayUnit) => void;
-  assumeUnitCorrection: boolean;
-  onToggleUnitCorrection: (next: boolean) => void;
+  correctedFy: string | null;
+  onToggleCorrectedFy: (fy: string | null) => void;
 }
 
 interface ChartDatum {
@@ -52,13 +52,13 @@ function CustomTooltip({
   active,
   payload,
   displayUnit,
-  assumeUnitCorrection,
+  correctedFy,
   metricMode,
 }: {
   active?: boolean;
   payload?: Array<{ payload: ChartDatum }>;
   displayUnit: DisplayUnit;
-  assumeUnitCorrection: boolean;
+  correctedFy: string | null;
   metricMode: 'amount' | 'margin';
 }) {
   if (!active || !payload || payload.length === 0) return null;
@@ -134,9 +134,9 @@ function CustomTooltip({
         ) : null}
         {point.hasSuspectUnit && point.suggestedUnit ? (
           <p className="mt-1 rounded bg-amber-50 px-1.5 py-1 font-medium text-amber-900">
-            {assumeUnitCorrection
+            {correctedFy === point.fy
               ? `Adjusted view: reading "${unitWord(point.rawUnit!)}" as "${unitWord(point.suggestedUnit)}" (unverified).`
-              : `Flagged: 100× drop — possibly mislabeled as "${unitWord(point.rawUnit!)}" instead of "${unitWord(point.suggestedUnit)}".`}
+              : `Flagged: 100× outlier — possibly mislabeled as "${unitWord(point.rawUnit!)}" instead of "${unitWord(point.suggestedUnit)}".`}
           </p>
         ) : null}
       </div>
@@ -149,8 +149,8 @@ export function FinancialsSection({
   view,
   displayUnit,
   onChangeUnit,
-  assumeUnitCorrection,
-  onToggleUnitCorrection,
+  correctedFy,
+  onToggleCorrectedFy,
 }: FinancialsSectionProps) {
   const [metricMode, setMetricMode] = useState<'amount' | 'margin'>('amount');
   const [showTable, setShowTable] = useState(true);
@@ -171,6 +171,7 @@ export function FinancialsSection({
 
   const hasAnyAccounts = view.points.some((p) => p.hasAccounts);
   const suspectPoint = story.financialPoints.find((p) => p.hasSuspectUnit && p.suggestedUnit);
+  const isSuspectAdjusted = Boolean(suspectPoint && correctedFy === suspectPoint.fy);
   const xTickInterval = chartData.length > 14 ? 'preserveStartEnd' : 0;
 
   return (
@@ -256,7 +257,7 @@ export function FinancialsSection({
       {suspectPoint && suspectPoint.suggestedUnit && suspectPoint.rawUnit ? (
         <div
           className={`mt-4 flex flex-col gap-3 rounded-xl border px-4 py-3 text-[13px] sm:flex-row sm:items-center sm:justify-between ${
-            assumeUnitCorrection
+            isSuspectAdjusted
               ? 'border-teal-200 bg-teal-50/70 text-teal-950'
               : 'border-amber-200 bg-amber-50/70 text-amber-950'
           }`}
@@ -264,12 +265,12 @@ export function FinancialsSection({
           <div className="flex items-start gap-2.5 leading-snug">
             <AlertTriangle
               className={`mt-0.5 h-4 w-4 shrink-0 ${
-                assumeUnitCorrection ? 'text-teal-700' : 'text-amber-700'
+                isSuspectAdjusted ? 'text-teal-700' : 'text-amber-700'
               }`}
               aria-hidden="true"
             />
             <p>
-              {assumeUnitCorrection ? (
+              {isSuspectAdjusted ? (
                 <>
                   <strong>Comparison view active (unverified):</strong> FY {suspectPoint.fy} ({suspectPoint.accountsId}) is scaled as{' '}
                   <strong>{unitWord(suspectPoint.suggestedUnit)}</strong> (
@@ -279,21 +280,23 @@ export function FinancialsSection({
               ) : (
                 <>
                   <strong>Suspected unit mislabel in FY {suspectPoint.fy} ({suspectPoint.accountsId}):</strong>{' '}
-                  Reported as {formatRawAmount(suspectPoint.rawRevenue, suspectPoint.rawUnit)} — roughly 100× lower than adjacent years. Flip to compare if the unit were <strong>{unitWord(suspectPoint.suggestedUnit)}</strong> ({formatInrFromLakhs(suspectPoint.altRevenueLakhs, displayUnit)}).
+                  Reported as {formatRawAmount(suspectPoint.rawRevenue, suspectPoint.rawUnit)} — roughly 100× off from adjacent years. Flip to compare if the unit were <strong>{unitWord(suspectPoint.suggestedUnit)}</strong> ({formatInrFromLakhs(suspectPoint.altRevenueLakhs, displayUnit)}).
                 </>
               )}
             </p>
           </div>
           <button
             type="button"
-            onClick={() => onToggleUnitCorrection(!assumeUnitCorrection)}
+            onClick={() =>
+              onToggleCorrectedFy(isSuspectAdjusted ? null : suspectPoint.fy)
+            }
             className={`inline-flex shrink-0 items-center gap-1.5 self-start rounded-lg px-3 py-1.5 text-xs font-semibold transition-colors sm:self-center ${
-              assumeUnitCorrection
+              isSuspectAdjusted
                 ? 'bg-white text-teal-900 ring-1 ring-teal-300 hover:bg-teal-100/50'
                 : 'bg-[#0F2D4A] text-white hover:bg-[#173f66]'
             }`}
           >
-            {assumeUnitCorrection ? (
+            {isSuspectAdjusted ? (
               <>
                 <EyeOff className="h-3.5 w-3.5" aria-hidden="true" />
                 <span>Show as reported</span>
@@ -347,7 +350,7 @@ export function FinancialsSection({
                     content={
                       <CustomTooltip
                         displayUnit={displayUnit}
-                        assumeUnitCorrection={assumeUnitCorrection}
+                        correctedFy={correctedFy}
                         metricMode={metricMode}
                       />
                     }
@@ -363,12 +366,12 @@ export function FinancialsSection({
                         key={`rev-${entry.fy}`}
                         fill={
                           entry.hasSuspectUnit
-                            ? assumeUnitCorrection
+                            ? correctedFy === entry.fy
                               ? '#64748B'
                               : '#D97706'
                             : '#0F2D4A'
                         }
-                        fillOpacity={entry.hasSuspectUnit && assumeUnitCorrection ? 0.8 : 1}
+                        fillOpacity={entry.hasSuspectUnit && correctedFy === entry.fy ? 0.8 : 1}
                         stroke={entry.hasSuspectUnit ? '#92400E' : 'none'}
                         strokeWidth={entry.hasSuspectUnit ? 1.5 : 0}
                         strokeDasharray={entry.hasSuspectUnit ? '4 2' : undefined}
@@ -389,7 +392,7 @@ export function FinancialsSection({
                             ? '#BE123C'
                             : '#0D9488'
                         }
-                        fillOpacity={entry.hasSuspectUnit && assumeUnitCorrection ? 0.72 : 1}
+                        fillOpacity={entry.hasSuspectUnit && correctedFy === entry.fy ? 0.72 : 1}
                       />
                     ))}
                   </Bar>
@@ -419,7 +422,7 @@ export function FinancialsSection({
                     content={
                       <CustomTooltip
                         displayUnit={displayUnit}
-                        assumeUnitCorrection={assumeUnitCorrection}
+                        correctedFy={correctedFy}
                         metricMode={metricMode}
                       />
                     }
@@ -477,7 +480,7 @@ export function FinancialsSection({
                   {suspectPoint ? (
                     <span className="inline-flex items-center gap-1.5">
                       <span className="h-2.5 w-2.5 rounded-xs border border-dashed border-amber-800 bg-amber-500" />
-                      {assumeUnitCorrection ? 'Unverified unit view' : 'Suspected unit error'}
+                      {isSuspectAdjusted ? 'Unverified unit view' : 'Suspected unit error'}
                     </span>
                   ) : null}
                 </>
@@ -593,7 +596,7 @@ export function FinancialsSection({
                                 ) : null}
                                 {pt.hasSuspectUnit ? (
                                   <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[11px] font-semibold text-amber-900">
-                                    {assumeUnitCorrection ? `shown as ${pt.suggestedUnit}` : 'suspect unit'}
+                                    {correctedFy === pt.fy ? `shown as ${pt.suggestedUnit}` : 'suspect unit'}
                                   </span>
                                 ) : null}
                               </div>
@@ -677,7 +680,7 @@ export function FinancialsSection({
                         ) : null}
                         {pt.hasSuspectUnit ? (
                           <span className="rounded bg-amber-100 px-1.5 py-0.5 text-[10px] font-semibold text-amber-900">
-                            {assumeUnitCorrection ? `as ${pt.suggestedUnit}` : 'suspect unit'}
+                            {correctedFy === pt.fy ? `as ${pt.suggestedUnit}` : 'suspect unit'}
                           </span>
                         ) : null}
                       </div>
